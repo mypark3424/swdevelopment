@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개발 프로세스 대시보드</title>
+<meta name="claude:search" content="사내 AI 챗봇 도입 프로젝트의 개발 진행 상황을 보여주는 보기 전용 대시보드입니다. 왼쪽 레일에서 개요 KPI, 마일스톤 타임라인과 칸반 보드, 심각도·상태·담당자로 거르는 이슈 표, 기획안·PRD 문서 목록을 오갑니다. 남색 기조에 다크모드를 지원하며, 프로젝트 관리 도구나 PMO 현황판과 비슷합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;
+  --brand:light-dark(#1428A0,#6F86FF);--on-brand:light-dark(#fff,#0B1030);
+  --bg:light-dark(#fff,#0B1030);--surface:light-dark(#F3F5FC,#141B45);--line:light-dark(#DDE2F2,#27306A);
+  --ink:light-dark(#0F1533,#E8EBFA);--muted:light-dark(#5A6286,#9AA3C9);
+  --critical:light-dark(#D92D20,#FF6B5E);--warn:light-dark(#E08A00,#FFB547);--ok:light-dark(#1E9E5A,#4CD38A);
+  --tint:color-mix(in srgb,var(--brand) 13%,transparent);--rail:80px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;transition:background-color .2s,color .2s}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:700}
+.muted{color:var(--muted)}
+.scroll{overflow-x:auto}
+
+/* Rail */
+.rail{position:fixed;inset:0 auto 0 0;width:var(--rail);background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 0;z-index:20;transition:background-color .2s}
+.logo{width:44px;height:44px;border-radius:14px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;font-weight:800;margin-bottom:14px}
+.rail a,.rail button{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;min-height:56px;padding:4px 0;border:0;background:none;color:var(--muted);text-decoration:none;font-size:12px;font-weight:600;cursor:pointer;border-radius:12px}
+.rail .ic{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background-color .2s}
+.rail svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rail a:hover .ic,.rail button:hover .ic{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.rail a[aria-current=page]{color:var(--brand)}
+.rail a[aria-current=page] .ic{background:var(--tint)}
+.rail .theme{margin-top:auto}
+
+/* Main */
+main{margin-left:var(--rail);padding:24px clamp(16px,3vw,40px) 48px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:20px}
+.top .name{font-weight:700;font-size:15px;color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--tint);color:var(--ink);font-size:13px;font-weight:600}
+.view{display:none}
+.view.on{display:block}
+.view.enter{animation:enter .15s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.head p{margin:6px 0 0}
+.card{background:var(--surface);border-radius:16px;padding:20px;transition:background-color .2s}
+.card h2{margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:16px}
+footer{margin-top:32px;font-size:13px;color:var(--muted)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.kpi{background:var(--surface);border-radius:16px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:2px;transition:background-color .2s}
+.kpi .l{font-size:14px;font-weight:600;color:var(--muted)}
+.kpi .v{font-size:44px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi .v small{font-size:20px;font-weight:700;margin-left:2px}
+.kpi .d{font-size:14px;font-weight:600}
+.kpi.hero{background:var(--brand);color:var(--on-brand)}
+.kpi.hero .l,.kpi.hero .d{color:inherit;opacity:.9}
+.good{color:var(--ok)}.bad{color:var(--critical)}.neutral{color:var(--muted)}
+.d.fade{opacity:0;transform:translateY(4px)}
+.d{transition:opacity .3s,transform .3s}
+
+/* Bars */
+.bars{display:flex;flex-direction:column;gap:12px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;font-size:14px}
+.brow .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .n{font-weight:700;font-variant-numeric:tabular-nums}
+.track{grid-column:1/-1;height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px;background:var(--brand);width:var(--w);transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.track i.ok{background:var(--ok)}
+.pre .track i{width:0}
+
+/* Line chart */
+.chart{width:100%;height:220px;display:block}
+.chart text{fill:var(--muted);font-size:12px}
+.chart .grid{stroke:var(--line)}
+.chart .ln{fill:none;stroke:var(--brand);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart .ar{fill:var(--brand);opacity:.1}
+.chart .dot{fill:var(--bg);stroke:var(--brand);stroke-width:3}
+.chart .val{fill:var(--ink);font-weight:700;font-size:13px}
+
+/* Timeline */
+.tl{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);column-gap:16px}
+.tl-labels>div{height:52px;display:flex;flex-direction:column;justify-content:center;font-size:14px;line-height:1.3}
+.tl-labels>div:first-child{height:28px}
+.tl-labels b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-tracks{position:relative}
+.tl-months{height:28px;position:relative;font-size:12px;color:var(--muted)}
+.tl-months span{position:absolute;top:4px;padding-left:6px}
+.tl-row{height:52px;position:relative;border-top:1px solid var(--line)}
+.tl-row .ml{display:none}
+.tick{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.tbar{position:absolute;top:15px;height:22px;border-radius:11px;background:color-mix(in srgb,var(--brand) 22%,transparent);overflow:hidden;transform-origin:left;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.tbar i{display:block;height:100%;background:var(--brand);border-radius:11px}
+.tbar.done{background:color-mix(in srgb,var(--ok) 25%,transparent)}.tbar.done i{background:var(--ok)}
+.tbar.planned{background:none;border:2px dashed color-mix(in srgb,var(--brand) 45%,transparent)}
+.tbar.delayed i{background:var(--critical)}
+.pre .tbar{transform:scaleX(0)}
+.today{position:absolute;top:22px;bottom:0;width:0;border-left:2px solid var(--critical);transition:opacity .3s .5s;z-index:2}
+.today span{position:absolute;top:-20px;left:-22px;width:44px;text-align:center;font-size:11px;font-weight:700;color:var(--critical);background:var(--surface);border-radius:4px}
+.pre .today{opacity:0}
+.flash{animation:flash 1.2s ease-out 1}
+@keyframes flash{from{background:color-mix(in srgb,var(--warn) 35%,transparent)}}
+
+/* Kanban */
+.bar-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.col{background:var(--surface);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;transition:background-color .2s}
+.col h3{font-size:15px;display:flex;justify-content:space-between;padding:4px 4px 6px}
+.col h3 span{color:var(--muted);font-variant-numeric:tabular-nums}
+.tcard{text-align:left;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,background-color .2s}
+.tcard:hover{border-color:var(--brand)}
+.tcard b{font-size:14px;line-height:1.35}
+.tcard .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
+.tcard .od{color:var(--critical);font-weight:700}
+.empty{font-size:13px;color:var(--muted);padding:8px 4px}
+
+/* Filters + tables */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;align-items:end;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+select,input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.count{font-size:14px;color:var(--muted);margin:4px 0 10px}
+.count b{color:var(--ink);font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--line);padding:0}
+th button{width:100%;min-height:44px;text-align:left;border:0;background:none;padding:8px 10px;font-weight:600;cursor:pointer;color:inherit}
+th[aria-sort] button{color:var(--brand)}
+th.plain{padding:8px 10px}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
+.sev{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+.sev::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.sev.critical{color:var(--critical)}.sev.high{color:var(--warn)}.sev.medium{color:var(--brand)}.sev.low{color:var(--muted)}
+.link{border:0;background:none;color:var(--brand);font-weight:700;cursor:pointer;padding:6px 0;min-height:32px;text-align:left}
+.link:hover{text-decoration:underline}
+.nowrap{white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+
+/* Drawer */
+.backdrop{position:fixed;inset:0;background:rgb(5 8 30/.45);z-index:40;opacity:0;transition:opacity .2s}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--bg);z-index:41;padding:24px;overflow:auto;box-shadow:-8px 0 32px rgb(0 0 0/.2);transform:translateX(100%);transition:transform .2s ease-out}
+.drawer.open{transform:none}.backdrop.open{opacity:1}
+.drawer .x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:var(--surface);cursor:pointer;font-size:20px}
+.drawer h2{font-size:22px;margin:4px 48px 16px 0}
+.drawer dl{display:grid;grid-template-columns:7em 1fr;gap:10px 12px;margin:0 0 20px;font-size:15px}
+.drawer dt{color:var(--muted);font-weight:600}.drawer dd{margin:0}
+.note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+
+@media(max-width:900px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  :root{--rail:0px}
+  .rail{inset:auto 0 0 0;width:auto;height:68px;flex-direction:row;justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);gap:0}
+  .rail .logo{display:none}.rail .theme{margin:0}
+  .rail a,.rail button{width:auto;flex:1}
+  main{padding:16px 16px 96px}
+  .kpi .v{font-size:36px}
+  .tl{grid-template-columns:minmax(0,1fr)}
+  .tl-labels{display:none}
+  .tl-row{height:60px}.tl-row .ml{display:block;position:absolute;top:4px;left:0;right:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tl-row .tbar{top:28px}
+  .kanban{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+  .col{flex:0 0 82%;scroll-snap-align:start}
+  .drawer{top:auto;width:100%;max-height:85vh;border-radius:20px 20px 0 0;transform:translateY(100%)}
+  table{font-size:13px}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:600}
+  .stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="rail" aria-label="주요 화면">
+  <div class="logo" aria-hidden="true">AI</div>
+  <a href="#overview" data-view="overview"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>개요</a>
+  <a href="#schedule" data-view="schedule"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>일정</a>
+  <a href="#issues" data-view="issues"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg></span>이슈</a>
+  <a href="#docs" data-view="docs"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg></span>문서</a>
+  <button type="button" class="theme" id="themeBtn" aria-label="테마 전환"><span class="ic" id="themeIc"></span><span id="themeTx">시스템</span></button>
+</nav>
+
+<main>
+<div class="wrap">
+  <div class="top">
+    <span class="name" id="projName">사내 AI 챗봇 도입</span>
+    <span class="badge">👁️ 보기 전용 · 데이터는 게시자가 업데이트합니다 · 기준일 <span id="updatedAt"></span></span>
+  </div>
+
+  <section class="view" id="v-overview" aria-labelledby="h-overview">
+    <div class="head"><div><h1 id="h-overview">개요</h1><p class="muted" id="ovSub"></p></div></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>마일스톤 진행률</h2><div class="bars" id="msBars"></div></div>
+      <div class="card"><h2>열린 이슈 심각도</h2><div class="bars" id="sevBars"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2 id="trendTitle">열린 이슈 주간 추이</h2><svg class="chart" id="trend" role="img" aria-label="열린 이슈 주간 추이 꺾은선 차트"></svg></div>
+  </section>
+
+  <section class="view" id="v-schedule" aria-labelledby="h-schedule">
+    <div class="head"><div><h1 id="h-schedule">일정</h1><p class="muted" id="scSub"></p></div></div>
+    <div class="card"><h2>마일스톤 타임라인</h2><div class="tl" id="timeline"></div></div>
+    <div class="card" style="margin-top:16px">
+      <div class="head" style="margin-bottom:0"><h2 style="margin:0">칸반 보드</h2><div class="bar-ctl" id="kbFilter" role="group" aria-label="마일스톤 필터"></div></div>
+      <div class="kanban" id="kanban"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-issues" aria-labelledby="h-issues">
+    <div class="head"><div><h1 id="h-issues">이슈</h1><p class="muted" id="isSub"></p></div></div>
+    <div class="card">
+      <form class="filters" id="isFilters">
+        <label>심각도<select id="fSeverity"></select></label>
+        <label>상태<select id="fStatus"></select></label>
+        <label>담당자<select id="fAssignee"></select></label>
+        <label>마일스톤<select id="fMilestone"></select></label>
+        <label>검색<input type="search" id="fQ" placeholder="제목 또는 ID"></label>
+        <button type="reset" class="btn" id="fReset">초기화</button>
+      </form>
+      <p class="count" aria-live="polite"><b id="isCount">0</b>건 표시 / 전체 <span id="isTotal"></span>건</p>
+      <table class="stack" id="isTable">
+        <thead><tr id="isHead"></tr></thead>
+        <tbody id="isBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="view" id="v-docs" aria-labelledby="h-docs">
+    <div class="head"><div><h1 id="h-docs">문서</h1><p class="muted" id="dcSub"></p></div></div>
+    <div class="card">
+      <div class="tabs" id="docTabs" role="group" aria-label="문서 종류"></div>
+      <table class="stack">
+        <thead><tr><th class="plain">문서명</th><th class="plain">종류</th><th class="plain">버전</th><th class="plain">최종 수정일</th><th class="plain">작성자</th><th class="plain">마일스톤</th></tr></thead>
+        <tbody id="docBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>※ 예시 데이터입니다. 실제 프로젝트와 관계없습니다.</footer>
+</div>
+</main>
+
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" hidden>
+  <button type="button" class="x" id="dClose" aria-label="닫기">✕</button>
+  <div id="dBody"></div>
+</aside>
+
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
